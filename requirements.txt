@@ -1,0 +1,6 @@
+polars
+plotly
+pandas
+jupyter
+pyarrow
+dash
