@@ -6,15 +6,12 @@ from polars import col as c
 import polars.selectors as cs
 from config import CLEAN_CONTRACTS, ZIP_COUNTY
 # Cache the geojson data globally for better performance
+from urllib.request import urlopen
+import json
 
 def load_zip_to_county():
     return(
-    pl.scan_csv(ZIP_COUNTY, infer_schema=False)
-    .rename(lambda x: x.strip().lower())
-    .with_columns(cs.matches('(?i)state').alias('state'))
-    .unique('zip')
-    .rename({'zip': 'zip','county':'fips'})
-    .select(c.zip, c.fips)
+    pl.scan_parquet(ZIP_COUNTY)
     )
 
 def load_data():
@@ -24,15 +21,14 @@ def load_data():
     .join(load_zip_to_county().rename({'fips':'entity_fips'}), left_on=c.entity_zip, right_on=c.zip, how='left')
     )
 
+# Cache the geojson data globally for better performance
 _GEOJSON_CACHE = None
-BASE_DATA = load_data()
-
 
 def load_geojson():
     global _GEOJSON_CACHE
     if _GEOJSON_CACHE is None:
-        with open('data/counties.json') as f:
-            geojson_data = json.load(f)
+        with urlopen('https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json') as response:
+            geojson_data = json.load(response)
             # Add FIPS codes by combining STATE + COUNTY
             for feature in geojson_data['features']:
                 props = feature['properties']
@@ -43,7 +39,7 @@ def load_geojson():
 
 def base_filter(year):
     return(
-    BASE_DATA
+    load_data()
     .filter(c.pharmacy_begin_date.dt.year() <= int(year))
     .filter((c.pharmacy_end_date.dt.year() >= int(year)) | (c.pharmacy_end_date.is_null()))
     .unique(subset=['pharmacy_name','pharmacy_address'])
