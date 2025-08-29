@@ -1,0 +1,7 @@
+*.ipynb
+temp/
+console.py
+
+.venv/
+.vscode/
+.github/

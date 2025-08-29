@@ -1,10 +1,29 @@
 import plotly.express as px
 import json 
-from main import load_data, categorize_pharmacies
+
 import polars as pl
 from polars import col as c
 import polars.selectors as cs
+from config import CLEAN_CONTRACTS, ZIP_COUNTY
 # Cache the geojson data globally for better performance
+
+def load_zip_to_county():
+    return(
+    pl.scan_csv(ZIP_COUNTY, infer_schema=False)
+    .rename(lambda x: x.strip().lower())
+    .with_columns(cs.matches('(?i)state').alias('state'))
+    .unique('zip')
+    .rename({'zip': 'zip','county':'fips'})
+    .select(c.zip, c.fips)
+    )
+
+def load_data():
+    return (
+    pl.scan_parquet(CLEAN_CONTRACTS)
+    .join(load_zip_to_county().rename({'fips':'pharmacy_fips'}), left_on=c.pharmacy_zip, right_on=c.zip, how='left')
+    .join(load_zip_to_county().rename({'fips':'entity_fips'}), left_on=c.entity_zip, right_on=c.zip, how='left')
+    )
+
 _GEOJSON_CACHE = None
 BASE_DATA = load_data()
 
@@ -36,7 +55,6 @@ def data_for_fips_chart(year,state):
     .filter(c.pharmacy_state == state)
     .group_by(c.pharmacy_fips)
     .agg(pl.len().alias('ct'))
-    .with_columns(categorize_pharmacies())
     .sort(by='ct')
     )
 
@@ -119,7 +137,6 @@ def data_for_state_chart(year):
         base_filter(year)
         .group_by(c.pharmacy_state)
         .agg(pl.len().alias('ct'))
-        .with_columns(categorize_pharmacies())
         .sort(by='ct')
         )
 

@@ -4,3 +4,5 @@ pandas
 jupyter
 pyarrow
 dash
+dash-mantine-components
+dash-iconify
