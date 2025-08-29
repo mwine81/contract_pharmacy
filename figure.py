@@ -42,20 +42,76 @@ def data_for_fips_chart(year,state):
 
 def create_fips_fig(year,state):
     df = data_for_fips_chart(year,state)
-    fig = px.choropleth(
-        df.collect(engine='streaming'),
-        geojson=load_geojson(),
-        locations='pharmacy_fips',
-        color='cat',
-        scope="usa",
-        color_discrete_sequence=px.colors.sequential.Turbo,
-        featureidkey="properties.FIPS"
-    )
-    # Optimize figure for faster rendering
+    collected_df = df.collect(engine='streaming')
+    
+    # Check if we have data for this state
+    if collected_df.height == 0:
+        # Create empty figure with message
+        fig = px.choropleth(
+            geojson=load_geojson(),
+            locations=[],
+            scope="usa",
+            color_discrete_sequence=px.colors.sequential.Turbo,
+            featureidkey="properties.FIPS"
+        )
+        fig.add_annotation(
+            text=f"No contract pharmacy data available for {state} in {year}",
+            x=0.5, y=0.5,
+            xref="paper", yref="paper",
+            showarrow=False,
+            font=dict(size=16, color="gray")
+        )
+    else:
+        fig = px.choropleth(
+            collected_df,
+            geojson=load_geojson(),
+            locations='pharmacy_fips',
+            color='ct',
+            hover_data=['ct'],
+            labels={'ct': 'Pharmacy Count', 'pharmacy_fips': 'County'},
+            scope="usa",
+            color_continuous_scale=px.colors.sequential.Reds,
+            featureidkey="properties.FIPS"
+        )
+        
+        # Enhanced hover template
+        fig.update_traces(
+            hovertemplate='<b>County FIPS: %{location}</b><br>' +
+                         '<b>Count: %{z:,}</b><br>' +
+                         f'<b>State: {state}</b><br>' +
+                         f'<b>Year: {year}</b><br>' +
+                         '<extra></extra>'
+        )
+    
+    # Improved layout with state boundaries and better styling
     fig.update_layout(
-        transition_duration=300,  # Smooth but fast transitions
-        margin={"r":0,"t":0,"l":0,"b":0}  # Remove margins for more space
+        transition_duration=300,
+        margin={"r":20,"t":50,"l":20,"b":20},
+        coloraxis_colorbar=dict(
+            title="Pharmacy Count",
+            len=0.7,
+            x=1.02
+        ),
+        geo=dict(
+            showframe=True,
+            framecolor="lightgray",
+            framewidth=1,
+            showcoastlines=True,
+            coastlinecolor="lightgray",
+            showland=True,
+            landcolor="white",
+            showlakes=True,
+            lakecolor="lightblue",
+            showsubunits=True,  # Show state boundaries
+            subunitcolor="gray",
+            subunitwidth=2,
+            projection_type='albers usa'
+        )
     )
+    
+    # Fit bounds to show only the relevant state area
+    fig.update_geos(fitbounds="locations", visible=True)
+    
     return fig
 
 def data_for_state_chart(year):

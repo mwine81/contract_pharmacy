@@ -2,14 +2,7 @@ from dash.dependencies import Input, Output, State
 from dash import html, dcc, callback, Dash, callback_context
 from figure import create_fips_fig, create_state_fig
 
-
-
 app = Dash(__name__)
-
-# Load data once at startup for better performance
-print("Loading data at startup...")
-
-print("Data loaded successfully!")
 
 app.layout = html.Div([
     html.H1(id='title', style={'text-align': 'center', 'margin-bottom': '10px'}),
@@ -92,13 +85,21 @@ app.layout = html.Div([
     
     dcc.Graph(id='map', style={'height': '70vh'}),
     
+    # County-level drill-down section
+    html.Div([
+        html.H3(id='county-title', children='Click on a state above to view county-level data', 
+                style={'text-align': 'center', 'color': '#666', 'margin': '20px'}),
+        dcc.Graph(id='county-map', style={'height': '60vh', 'display': 'none'})
+    ], id='county-section'),
+    
     dcc.Interval(
         id='interval-component',
         interval=500,
         n_intervals=0,
         disabled=True
     ),
-    dcc.Store(id='animation-state', data={'running': False, 'current_year': 1995})
+    dcc.Store(id='animation-state', data={'running': False, 'current_year': 1995}),
+    dcc.Store(id='selected-state', data={'state': None, 'year': 1995})
 ])
 
 
@@ -195,6 +196,44 @@ def update_map(n, play_clicks, reset_clicks, manual_year, state):
     title = f'Contract Pharmacies by State - {current_year} ({total_ct:,} Total Contract Pharmacies)'
     
     return fig, title, current_year, new_state
+
+# Callback for state click drill-down to county level
+@app.callback(
+    Output('county-map', 'figure'),
+    Output('county-map', 'style'),
+    Output('county-title', 'children'),
+    Output('selected-state', 'data'),
+    [Input('map', 'clickData')],
+    [State('animation-state', 'data')]
+)
+def update_county_map(click_data, animation_state):
+    current_year = animation_state.get('current_year', 1995)
+    
+    if not click_data:
+        return {}, {'height': '60vh', 'display': 'none'}, 'Click on a state above to view county-level data', {'state': None, 'year': current_year}
+    
+    # User clicked on a state
+    try:
+        clicked_state = click_data['points'][0]['location']
+        
+        # Create county-level figure for the clicked state at the time of click
+        county_fig = create_fips_fig(current_year, clicked_state)
+        
+        # Update county figure layout for better display
+        county_fig.update_layout(
+            title=f'Contract Pharmacies by County in {clicked_state} - {current_year}',
+            title_x=0.5,
+            margin={"r":20,"t":50,"l":20,"b":20}
+        )
+        
+        return (county_fig, 
+                {'height': '60vh', 'display': 'block'}, 
+                f'Contract Pharmacies by County in {clicked_state} - {current_year}',
+                {'state': clicked_state, 'year': current_year})
+    
+    except (KeyError, IndexError, TypeError):
+        # Error in processing click data
+        return {}, {'height': '60vh', 'display': 'none'}, 'Click on a state above to view county-level data', {'state': None, 'year': current_year}
 
 if __name__ == '__main__':
     app.run(debug=True)
