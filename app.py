@@ -156,7 +156,7 @@ app.layout = dmc.MantineProvider([
                                 )
                             ], gap="xs")
                         ], p="md", shadow="sm", radius="md")
-                    ], span=6),
+                    ], span=12),
                     
                     dmc.GridCol([
                         dmc.Paper([
@@ -174,7 +174,7 @@ app.layout = dmc.MantineProvider([
                                 )
                             ], gap="xs")
                         ], p="md", shadow="sm", radius="md")
-                    ], span=6)
+                    ], span=12)
                 ], gutter="md"),
                 
                 # Hidden stores and interval
